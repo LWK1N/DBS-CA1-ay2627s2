@@ -152,3 +152,71 @@ INSERT INTO public.sale_order_item (id, sale_order_id, product_id, quantity) VAL
 
 SELECT setval('public.sale_order_item_id_seq', 51, true);
 
+-- ============================================
+-- SEED: review
+-- ============================================
+
+INSERT INTO public.review
+(id, member_id, product_id, rating, review_text)
+VALUES
+(1, 2, 1, 5, 'Excellent bottle. Lightweight and easy to carry.'),
+(2, 2, 5, 4, 'Very useful during workouts.'),
+(3, 3, 2, 5, 'Keeps my drinks cold throughout the day.'),
+(4, 3, 7, 4, 'Nice design and easy to use.'),
+(5, 4, 3, 5, 'Perfect for outdoor activities.'),
+(6, 4, 11, 3, 'Good quality but slightly expensive.'),
+(7, 5, 4, 4, 'Compact and convenient for travelling.'),
+(8, 5, 6, 5, 'Very suitable for my morning coffee.'),
+(9, 6, 8, 4, 'The fruit infuser works well.'),
+(10, 6, 12, 2, 'The colour is nice but I expected better quality.'),
+(11, 9, 1, 4, 'Affordable and suitable for daily use.'),
+(12, 10, 2, 5, 'Excellent insulation and build quality.'),
+(13, 11, 5, 3, 'Good bottle but the straw is difficult to clean.'),
+(14, 2, 3, 5, 'Large capacity and very durable.'),
+(15, 3, 5, 4, 'Comfortable to hold and easy to carry.');
+
+SELECT setval('public.review_id_seq', 15, true);
+
+-- ============================================
+-- SEED: comment
+-- ============================================
+
+INSERT INTO public.comment
+(id, review_id, member_id, parent_comment_id, comment_text)
+VALUES
+
+-- Review 1
+(1, 1, 3, NULL, 'Is the bottle easy to clean?'),
+(2, 1, 2, 1, 'Yes, it is very easy to clean.'),
+(3, 1, 4, 2, 'Thanks for the information.'),
+(4, 1, 5, NULL, 'Does it fit inside a standard cup holder?'),
+(5, 1, 2, 4, 'Yes, it fits perfectly.'),
+
+-- Review 2
+(6, 2, 4, NULL, 'Is it suitable for running?'),
+(7, 2, 2, 6, 'Yes, I use it during my workouts.'),
+(8, 2, 6, 7, 'That sounds useful.'),
+
+-- Review 3
+(9, 3, 2, NULL, 'How long does it keep water cold?'),
+(10, 3, 3, 9, 'Around 24 hours based on my experience.'),
+(11, 3, 7, 10, 'That is impressive.'),
+
+-- Review 5
+(12, 5, 5, NULL, 'Is the bottle too heavy?'),
+(13, 5, 4, 12, 'Not really, it is comfortable to carry.'),
+
+-- Review 8
+(14, 8, 6, NULL, 'Can it keep coffee hot?'),
+(15, 8, 5, 14, 'Yes, my coffee stays warm for several hours.'),
+
+-- Review 10
+(16, 10, 7, NULL, 'What problem did you experience?'),
+(17, 10, 6, 16, 'The finishing was not as good as expected.'),
+(18, 10, 8, 17, 'Thank you for sharing your experience.'),
+
+-- Review 11
+(19, 11, 3, NULL, 'Would you recommend this product?'),
+(20, 11, 9, 19, 'Yes, it is good value for money.');
+
+SELECT setval('public.comment_id_seq', 20, true);
