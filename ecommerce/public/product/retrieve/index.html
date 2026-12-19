@@ -81,6 +81,25 @@
 
   </main>
 
+  <!-- Product Review Modal -->
+  <dialog id="reviewModal" class="review-modal">
+    <div class="review-modal-header">
+      <h2 id="reviewProductName">Customer Reviews</h2>
+
+      <button
+        type="button"
+        class="close-modal"
+        aria-label="Close reviews"
+        onclick="closeReviews()">
+        &times;
+      </button>
+    </div>
+
+    <div id="reviewList" class="review-list">
+      <p>Loading reviews...</p>
+    </div>
+  </dialog>
+
   <footer class="footer">
     <p>© 2025 HydroMax Shop · ST0525 Database Systems CA1</p>
   </footer>

@@ -319,3 +319,127 @@ body {
 
 .no-results-icon { font-size: 3rem; margin-bottom: 12px; }
 .no-results h3 { font-size: 1.1rem; margin-bottom: 6px; color: #555; }
+
+/* ============================================
+   Product Action Buttons
+============================================ */
+
+.product-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.product-actions button {
+    flex: 1;
+    margin: 0;
+}
+
+.btn-view-review {
+    background: white;
+    color: #1b6ca8;
+    border: 1px solid #1b6ca8;
+    border-radius: 8px;
+    padding: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-view-review:hover {
+    background: #e8f4fd;
+}
+
+
+/* ============================================
+   Review Modal
+============================================ */
+
+.review-modal {
+    width: 90%;
+    max-width: 650px;
+    max-height: 85vh;
+    margin: auto;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: white;
+    color: #333;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+}
+
+.review-modal::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.review-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    background: linear-gradient(135deg, #0f4c75, #1b6ca8);
+    color: white;
+}
+
+.review-modal-header h2 {
+    font-size: 1.2rem;
+}
+
+.close-modal {
+    background: transparent;
+    border: none;
+    color: white;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+
+/* ============================================
+   Review List
+============================================ */
+
+.review-list {
+    padding: 24px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.customer-review {
+    background: #f4f7fb;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+.customer-review h4 {
+    color: #0f4c75;
+    margin-bottom: 6px;
+}
+
+.review-stars {
+    color: #e5a100;
+    font-size: 22px;
+    margin-bottom: 10px;
+}
+
+.review-content {
+    color: #444;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* Disabled Write a Review button */
+
+.btn-review:disabled,
+.btn-review:disabled:hover {
+    background: #d1d5db;
+    color: #6b7280;
+    cursor: not-allowed;
+    opacity: 0.8;
+    box-shadow: none;
+    transform: none;
+}

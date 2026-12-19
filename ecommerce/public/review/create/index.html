@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Write a Review - HydroMax Shop</title>
+    
+    <link rel="stylesheet" href="/review/create/style.css">
+    <link rel="stylesheet" href="/components/components.css">
+</head>
+
+<body>
+    <div id="navbar-container"></div>
+
+    <!-- Page Header -->
+     <header class="page-header">
+        <h1>Write a Review</h1>
+        <p>Share your experience with youe HydroMax purchase.</p>
+     </header>
+
+     <!-- Main Content -->
+    <main class="main-content">
+        <a href="/product/retrieve" class="back-link">
+            ← Back to Products
+        </a>
+
+        <div class="review-card">
+
+            <h2>Your Product Review</h2>
+
+            <form id="reviewForm">
+
+                <!-- Product -->
+                <div class="form-group">
+                    <label for="productId">Product</label>
+
+                    <select id="productId" required>
+                        <option value="">Select a product</option>
+                    </select>
+
+                    <p class="hint">
+                        You can only review products from completed orders.
+                    </p>
+                </div>
+
+                <!-- Rating -->
+                <div class="form-group">
+                    <label>Rating</label>
+
+                    <div class="star-rating">
+                        <button type="button" class="star" data-value="1" aria-label="1 star" aria-pressed="false">★</button>
+                        <button type="button" class="star" data-value="2" aria-label="2 stars" aria-pressed="false">★</button>
+                        <button type="button" class="star" data-value="3" aria-label="3 stars" aria-pressed="false">★</button>
+                        <button type="button" class="star" data-value="4" aria-label="4 stars" aria-pressed="false">★</button>
+                        <button type="button" class="star" data-value="5" aria-label="5 stars" aria-pressed="false">★</button>
+                    </div>
+
+                    <p id="ratingText" class="hint">
+                        Select a star rating.
+                    </p>
+                </div>
+
+                <!-- Review Content -->
+                <div class="form-group">
+                    <label for="reviewText">Review</label>
+
+                    <textarea
+                        id="reviewText"
+                        rows="6"
+                        placeholder="Share your experience with this product..."
+                        required
+                    ></textarea>
+                </div>
+
+                <!-- Success / Error Message -->
+                <div id="message" class="message hidden" role="status"></div>
+
+                <!-- Buttons -->
+                <div class="form-actions">
+                    <a href="/product/retrieve" class="btn-cancel">
+                        Cancel
+                    </a>
+
+                    <button type="submit" class="btn-submit" id="submitReview" disabled>
+                        Submit Review
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script src="/components/components.js"></script>
+    <script src="/review/create/script.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 let allProducts = [];
+let reviewableProductIds = [];
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async() => {
   const username = localStorage.getItem("username") || "User";
   document.getElementById("navUsername").textContent = username;
 
@@ -9,7 +10,10 @@ document.addEventListener("DOMContentLoaded", () => {
     window.location.href = "/auth/login";
     return;
   }
-  loadProducts();
+  // Load eligible products first
+  await loadReviewableProducts();
+
+  await loadProducts();
 });
 
 // =============================================================
@@ -69,6 +73,7 @@ function renderProducts(products) {
   }
 
   grid.innerHTML = products.map((p) => {
+    const canReview = reviewableProductIds.includes(Number(p.id));
     const stockClass = p.stockQuantity === 0 ? "out" : p.stockQuantity < 20 ? "low" : "";
     const stockLabel = p.stockQuantity === 0 ? "Out of Stock" : `${p.stockQuantity} in stock`;
     return `
@@ -85,9 +90,14 @@ function renderProducts(products) {
             <span class="product-price">S$${parseFloat(p.unitPrice).toFixed(2)}</span>
             <span class="product-stock ${stockClass}">${stockLabel}</span>
           </div>
-          <button class="btn-review" onclick="goToReview(${p.id}, '${encodeURIComponent(p.name)}')">
-            ✍️ Write a Review
-          </button>
+          <div class="product-actions">
+            <button class="btn-view-review" onclick="viewReviews(${p.id})">
+              Reviews
+            </button>
+            <button class="btn-review" onclick="goToReview(${p.id})" ${canReview ? "" : "disabled"} title="${canReview ? "Write a review" : "You are not eligible to review this product"}">
+              ✍️ Write a Review
+            </button>
+          </div>
         </div>
       </div>`;
   }).join("");
@@ -113,9 +123,23 @@ function filterProducts() {
   renderProducts(filtered);
 }
 
-function goToReview(productId, productName) {
+function goToReview(productId) {
+  // Check review eligibility
+  if (!reviewableProductIds.includes(Number(productId))) {
+    alert("You are not eligible to review this product.");
+    return;
+  }
+
+  const product = allProducts.find(
+    p => Number(p.id) === Number(productId)
+  );
+
+  if (!product) {
+    return;
+  }
+
   localStorage.setItem("selectedProductId", productId);
-  localStorage.setItem("selectedProductName", decodeURIComponent(productName));
+  localStorage.setItem("selectedProductName", product.name);
   window.location.href = "/review/create";
 }
 
@@ -128,4 +152,109 @@ function showError(msg) {
   const el = document.getElementById("message");
   el.textContent = msg;
   el.className = "message error";
+}
+
+// View Product Reviews
+async function viewReviews(productId) {
+  const token = localStorage.getItem("token");
+  const modal = document.getElementById("reviewModal");
+  const reviewList = document.getElementById("reviewList");
+  const productName = document.getElementById("reviewProductName");
+
+  productName.textContent = "Customer Reviews";
+  reviewList.textContent = "Loading reviews...";
+
+  if (!modal.open) {
+    modal.showModal();
+  }
+
+  try {
+    const response = await fetch(
+      `/api/product/retrieve/${productId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      reviewList.textContent = data.message || "Failed to load review.";
+      return;
+    }
+
+    // Display product name
+    productName.textContent = `${data.product.name} - Reviews`;
+
+    // Clear existing reviews
+    reviewList.replaceChildren();
+
+    // Check whether reviews exist
+    if (data.reviews.length === 0) {
+      reviewList.textContent = "No reviews available yet.";
+      return;
+    }
+
+    // Display all reviews
+    data.reviews.forEach(review => {
+      const card = document.createElement("div");
+      card.className = "customer-review";
+
+      const username = document.createElement("h4");
+      username.textContent = review.memberUsername;
+
+      const rating = document.createElement("div");
+      rating.className = "review-stars";
+
+      rating.textContent =
+        "★".repeat(review.rating) +
+        "☆".repeat(5-review.rating);
+
+      const content = document.createElement("p");
+      content.className = "review-content";
+      content.textContent = review.reviewText;44
+
+      card.appendChild(username);
+      card.appendChild(rating);
+      card.appendChild(content);
+
+      reviewList.appendChild(card);
+    });
+  } catch (error) {
+    console.error(error);
+    reviewList.textContent = "Failed to load reviews.";
+  }
+}
+
+// Close Reviews
+function closeReviews() {
+  document.getElementById("reviewModal").close();
+}
+
+// Load products eligible for review
+async function loadReviewableProducts() {
+  const token = localStorage.getItem("token");
+
+  // Reset previously loaded product IDs
+  reviewableProductIds = [];
+
+  try {
+    const response = await fetch("/api/review/products", {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+
+    const data = await response.json();
+
+    if (response.ok && data.success) {
+      reviewableProductIds = data.products.map(
+        product => Number(product.id)
+      );
+    }
+  } catch (error) {
+    console.error("Failed to load reviewable products:", error);
+  }
 }

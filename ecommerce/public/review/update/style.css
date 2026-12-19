@@ -1,0 +1,36 @@
+/* Edit Review Form */
+
+#reviewFields {
+    border: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+/* Read-only Product Name */
+
+#productName {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    background: #f1f5f9;
+    color: #555;
+    cursor: not-allowed;
+}
+
+/* Disabled Inputs */
+
+fieldset:disabled .star {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Save Button */
+
+.btn-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

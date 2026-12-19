@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Reviews - HydroMax Shop</title>
+
+    <link rel="stylesheet" href="/review/retrieve/all/style.css">
+    <link rel="stylesheet" href="/components/components.css">
+</head>
+
+<body>
+    <div id="navbar-container"></div>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <h1>My Reviews</h1>
+        <p>View and manage your product revies.</p>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <div class="review-toolbar">
+            <span id="reviewCount">
+                Loading reviews...
+            </span>
+
+            <a href="/review/create" class="btn-create">
+                + Write a Review
+            </a>
+        </div>
+
+        <!-- Error Message -->
+        <div id="message" class="message hidden" role="status"></div>
+
+        <!-- Review List -->
+        <div id="reviewList" class="review-list"></div>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script src="/components/components.js"></script>
+
+    <script src="/review/retrieve/all/script.js"></script>
+</body>
+</html>

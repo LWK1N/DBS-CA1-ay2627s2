@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Delete Review - HydroMax Shop</title>
+
+    <link rel="stylesheet" href="/components/components.css">
+
+    <link rel="stylesheet" href="/review/delete/style.css">
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <h1>Delete Review</h1>
+
+        <p>Manage your product reviews.</p>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <a href="/review/retrieve/all" class="back-link">
+            ← Back to My Reviews
+        </a>
+
+        <div class="delete-card">
+            <h2>Confirm Deletion</h2>
+
+            <!-- Selected Review -->
+            <div id="reviewDetails" class="review-details">
+                <h3 id="productName">Loading review...</h3>
+
+                <div id="reviewRating" class="review-stars"></div>
+
+                <p id="reviewText" class="review-content"></p>
+
+                <p id="reviewDate" class="review-date"></p>
+            </div>
+
+            <!-- Warning -->
+            <div class="warning-box">
+                <strong>Warning!</strong>
+
+                <p>
+                    Deleting this review will permanently remove
+                    all associated comments and replies.
+                    This action cannot be undone.
+                </p>
+            </div>
+
+            <!-- Message -->
+            <div id="message" class="message hidden" role="status"></div>
+
+            <!-- Action Buttons -->
+            <div class="form-actions">
+                <a href="/review/retrieve/all" class="btn-cancel">
+                    Cancel
+                </a>
+
+                <button
+                    type="button"
+                    id="deleteButton"
+                    class="btn-delete"
+                    disabled>
+                    Delete Review
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Reusable Footer -->
+    <div id="footer-container"></div>
+
+    <script src="/components/components.js"></script>
+
+    <script src="/review/delete/script.js"></script>
+</body>
+</html>
