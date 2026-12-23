@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS public.member_role CASCADE;
 DROP TABLE IF EXISTS public.product CASCADE;
 DROP TABLE IF EXISTS public.comment CASCADE;
 DROP TABLE IF EXISTS public.review CASCADE;
+DROP FUNCTION IF EXISTS public.get_comments(INTEGER);
 
 -- ============================================
 -- CREATE TABLES (Pre-existing schema)
@@ -99,6 +100,7 @@ CREATE TABLE public.comment (
     parent_comment_id INTEGER,
     comment_text TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
 
     CONSTRAINT fk_comment_review
         FOREIGN KEY (review_id)
@@ -379,7 +381,7 @@ CREATE OR REPLACE PROCEDURE public.create_comment(
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_review_suthor_id INTEGER;
+    v_review_author_id INTEGER;
     v_parent_member_id INTEGER;
 BEGIN
     -- Validate member
@@ -404,3 +406,356 @@ BEGIN
 
     -- Validate comment content
     IF p_comment_text IS NULL
+        OR TRIM(p_comment_text) = '' THEN
+
+        RAISE EXCEPTION 'Comment cannot be empty.';
+    END IF;
+
+    -- Check whether it is a top-level comment
+    IF p_parent_comment_id IS NULL THEN
+
+        -- Review author cannot create a top-level comment
+        IF p_member_id = v_review_author_id THEN
+
+            RAISE EXCEPTION 'You cannot create a top-level comment on your own review.';
+
+        END IF;
+    
+    ELSE
+        -- Retrieve parent comment author
+        SELECT member_id
+        INTO v_parent_member_id
+        FROM public.comment
+        WHERE id = p_parent_comment_id
+        AND review_id = p_review_id
+        AND is_deleted = FALSE
+        FOR SHARE;
+
+        -- Validate parent comment
+        IF NOT FOUND THEN
+
+            RAISE EXCEPTION 'Parent comment does not exist or belongs to another review.';
+        
+        END IF;
+
+        -- Review author can only reply to other members
+        IF p_member_id = v_review_author_id
+            AND v_parent_member_id = p_member_id THEN
+
+            RAISE EXCEPTION 'You can only reply to comments made by other members on your review.';
+
+        END IF;
+    
+    END IF;
+
+    -- Insert comment or reply
+    INSERT INTO public.comment(
+        member_id,
+        review_id,
+        comment_text,
+        parent_comment_id
+    )
+    VALUES(
+        p_member_id,
+        p_review_id,
+        p_comment_text,
+        p_parent_comment_id
+    );
+
+END;
+$$;
+
+-- read comment
+CREATE OR REPLACE FUNCTION public.get_comments(
+    p_review_id INTEGER
+)
+RETURNS TABLE (
+    comment_id INTEGER,
+    review_id INTEGER,
+    member_id INTEGER,
+    member_username VARCHAR,
+    parent_comment_id INTEGER,
+    parent_username VARCHAR,
+    comment_text TEXT,
+    created_at TIMESTAMP,
+    is_deleted BOOLEAN
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate review
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.review r
+        WHERE r.id = p_review_id
+    ) THEN
+        RAISE EXCEPTION 'Review does not exist.';
+    END IF;
+
+    -- Retrieve comments belonging to the review
+    RETURN QUERY
+    SELECT
+        c.id,
+        c.review_Id,
+        c.member_id,
+        m.username::VARCHAR,
+        c.parent_comment_id,
+        pm.username::VARCHAR,
+        c.comment_text,
+        c.created_at,
+        c.is_deleted
+    FROM public.comment c
+    JOIN public.member m
+        ON c.member_id = m.id
+    LEFT JOIN public.comment pc
+        ON c.parent_comment_id = pc.id
+    LEFT JOIN public.member pm
+        ON pc.member_id = pm.id
+    WHERE c.review_id =p_review_id
+    ORDER BY c.created_at ASC, c.id ASC;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE public.delete_comment(
+        p_member_id INTEGER,
+        p_comment_id INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate member
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.member
+        WHERE id = p_member_id
+    ) THEN
+        RAISE EXCEPTION 'Member does not exist.';
+    END IF;
+
+    -- Validate comment ownership
+    PERFORM 1
+    FROM public.comment
+    WHERE id = p_comment_id
+    AND member_id = p_member_id
+    AND is_deleted = FALSE
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Comment does not exist or you are not authorized to delete it.';
+    END IF;
+
+    -- Check whether the comment has replies
+    IF EXISTS (
+        SELECT 1
+        FROM public.comment
+        WHERE parent_comment_id = p_comment_id
+    ) THEN
+        -- Preserve the replies
+        UPDATE public.comment
+        SET comment_text = 'This comment has been deleted.',
+            is_deleted = TRUE
+        WHERE id = p_comment_id;
+
+    ELSE
+        -- Delete comments without replies
+        DELETE FROM public.comment
+        WHERE id = p_comment_id;
+    
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_sale_order_summary(
+    p_start_date DATE DEFAULT NULL,
+    p_end_date DATE DEFAULT NULL,
+    p_product_type VARCHAR DEFAULT NULL,
+    p_gender VARCHAR DEFAULT NULL,
+    p_status VARCHAR DEFAULT NULL,
+    p_sort_by VARCHAR DEFAULT 'total_spending'
+)
+RETURNS TABLE (
+    product_id INTEGER,
+    product_name VARCHAR,
+    product_type VARCHAR,
+    total_orders BIGINT,
+    total_customers BIGINT,
+    total_quantity NUMERIC,
+    total_spending NUMERIC,
+    latest_order_date TIMESTAMP,
+    overall_orders BIGINT,
+    overall_customers BIGINT,
+    overall_revenue NUMERIC,
+    overall_avg_order_value NUMERIC
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate date range
+    IF p_start_date IS NOT NULL
+        AND p_end_date IS NOT NULL
+        AND p_start_date > p_end_date THEN
+
+        RAISE EXCEPTION 'Start date cannot be after end date.';
+
+    END IF;
+
+    -- Validate gender
+    IF p_gender IS NOT NULL
+        AND p_gender NOT IN ('M', 'F') THEN
+
+        RAISE EXCEPTION 'Invalid gender.';
+
+    END IF;
+
+    -- Validate order status
+    IF p_status IS NOT NULL
+        AND p_status NOT IN (
+            'COMPLETED',
+            'CANCELLED',
+            'PACKING'
+        ) THEN
+
+        RAISE EXCEPTION 'Invalid orde status.';
+
+    END IF;
+
+    -- Validate sorting option
+    IF p_sort_by IS NULL
+        OR p_sort_by NOT IN (
+            'order_date',
+            'total_spending',
+            'order_count',
+            'quantity'
+        ) THEN
+
+        RAISE EXCEPTION 'Invalid sorting order.';
+
+    END IF;
+
+    RETURN QUERY
+
+    -- Retrieve and filter sales data
+    WITH filtered_sales AS (
+        SELECT
+            so.id AS order_id,
+            m.id AS customer_id,
+            p.id AS product_id,
+            p.name AS product_name,
+            p.product_type,
+            soi.quantity,
+            so.order_datetime,
+            so.status,
+            soi.quantity * p.unit_price AS line_amount
+
+        FROM public.member m
+
+        JOIN public.sale_order so
+            ON m.id = so.member_id
+
+        JOIN public.sale_order_item soi
+            ON so.id = soi.sale_order_id
+
+        JOIN public.product p
+            ON soi.product_id = p.id
+
+        WHERE
+            (p_start_date IS NULL OR so.order_datetime >= p_start_date)
+            AND
+            (p_end_date IS NULL OR so.order_datetime < p_end_date + 1)
+            AND
+            (p_product_type IS NULL OR p.product_type = p_product_type)
+            AND
+            (p_gender IS NULL OR m.gender = p_gender)
+            AND
+            (p_status IS NULL OR so.status = p_status)
+    ),
+
+    -- Group and aggregate each product
+    product_summary AS (
+        SELECT
+            fs.product_id,
+            fs.product_name,
+            fs.product_type,
+            COUNT(DISTINCT fs.order_id) AS total_orders,
+            COUNT(DISTINCT fs.customer_id) AS total_customers,
+            SUM(fs.quantity) AS total_quantity,
+            COALESCE(
+                SUM(fs.line_amount)
+                FILTER (WHERE fs.status = 'COMPLETED'),
+                0
+            ) AS total_spending,
+            MAX(fs.order_datetime) AS latest_order_date
+
+        FROM filtered_sales fs
+        GROUP BY
+            fs.product_id,
+            fs.product_name,
+            fs.product_type
+    ),
+
+    -- Calculate overall dashboard statistics
+    overall_summary AS (
+        SELECT
+            COUNT(DISTINCT fs.order_id) AS overall_orders,
+            COUNT(DISTINCT fs.customer_id) AS overall_customers,
+            CoALESCE(
+                SUM(fs._amount)
+                FILTER (WHERE fs.status = 'COMPLETED'),
+                0
+            ) AS overall_revenue,
+            COUNT(DISTINCT fs.order_id)
+                FILTER (WHERE fs.status = 'COMPLETED')
+                AS completed_orders
+        
+        FROM filtered_sales fs
+    )
+
+    SELECT
+        ps.product_id,
+        ps.product_name,
+        ps.product_type,
+        ps.total_orders,
+        ps.total_customers,
+        ps.total_quantity,
+        ps.total_spending,
+        ps.latest_order_date,
+        os.overall_orders,
+        os.overall_customers,
+        os.overall_revenue,
+        COALESCE(
+            ROUND(
+                os.overall_revenue / NULLIF(os.completed_orders, 0),
+                2
+            ),
+            0
+        )
+
+    FROM product_summary ps
+
+    CROSS JOIN overall_summary os
+
+    -- Sorting
+    ORDER BY
+        CASE
+            WHEN p_sort_by = 'order-date'
+            THEN ps.latest_order_date
+        END DESC,
+
+        CASE
+            WHEN p_sort_by = 'total_spending'
+            THEN ps.total_spending
+        END DESC,
+
+        CASE
+            WHEN p_sort_by = 'order_count'
+            THEN ps.total_orders
+        END DESC,
+
+        CASE
+            WHEN p_sort_by = 'quantity'
+            THEN ps.total_quantity
+        END DESC,
+
+        ps.product_id ASC;
+END;
+$$;

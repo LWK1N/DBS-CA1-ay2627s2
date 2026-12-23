@@ -23,8 +23,40 @@ document.addEventListener("DOMContentLoaded", async() => {
 // 2. Send a POST request to /api/comment/create
 // 3. Display a success or error message
 // =============================================================
-function createComment(reviewId) {
-  // TODO: Students to implement this function
+async function createComment(
+  reviewId,
+  commentText,
+  parentCommentId = null
+) {
+  const token = localStorage.getItem("token");
+
+  try {
+    const response = await fetch("/api/comment/create", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        reviewId,
+        commentText,
+        parentCommentId
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.message || "Failed to create comment");
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(error);
+    alert("Failed to create comment.");
+    return false;
+  }
 }
 
 // =============================================================
@@ -34,8 +66,35 @@ function createComment(reviewId) {
 // 2. Send a DELETE request to /api/comment/delete
 // 3. Display a success or error message
 // =============================================================
-function deleteComment(commentId) {
-  // TODO: Students to implement this function
+async function deleteComment(commentId, reviewId) {
+  if (!confirm("Are you sure you want to delete this comment?")) {
+    return;
+  }
+
+  const token = localStorage.getItem("token");
+
+  try {
+    const response = await fetch("/api/comment/delete", {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({commentId})
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.message || "Failed to delete comment.");
+      return;
+    }
+
+    await loadComments(reviewId);
+  } catch (error) {
+    console.error(error);
+    alert("Something went wrong.");
+  }
 }
 
 async function loadProducts() {
@@ -214,13 +273,41 @@ async function viewReviews(productId) {
 
       const content = document.createElement("p");
       content.className = "review-content";
-      content.textContent = review.reviewText;44
+      content.textContent = review.reviewText;
 
       card.appendChild(username);
       card.appendChild(rating);
       card.appendChild(content);
 
+      const memberId = Number(localStorage.getItem("memberId"));
+
+      const commentSection = document.createElement("div");
+      commentSection.classList.add("comment-section");
+
+      const commentTitle = document.createElement("h4");
+      commentTitle.textContent = "Comments";
+
+      commentSection.appendChild(commentTitle);
+
+      const commentList = document.createElement('div');
+
+      commentList.id = `commentList-${review.id}`;
+      commentList.classList.add("comment-list");
+
+      commentSection.appendChild(commentList);
+
+      // Review author cannot create a top-level comment
+      if (memberId !== Number(review.memberId)) {
+        const commentForm = createCommentForm(review.id);
+
+        commentSection.appendChild(commentForm);
+      }
+
+      card.appendChild(commentSection);
+
       reviewList.appendChild(card);
+
+      loadComments(review.id);
     });
   } catch (error) {
     console.error(error);
@@ -257,4 +344,247 @@ async function loadReviewableProducts() {
   } catch (error) {
     console.error("Failed to load reviewable products:", error);
   }
+}
+
+// Creat comment and reply
+function createCommentForm(reviewId, parentCommentId = null, replyUsername = null) {
+  const form = document.createElement("form");
+  form.classList.add("comment-form");
+
+  const input = document.createElement("input");
+
+  input.type = "text";
+  input.placeholder = replyUsername
+    ? `Reply to @${replyUsername}...`
+    : "Write a comment...";
+
+  input.required = true;
+
+  const button = document.createElement("button");
+  
+  button.type = "submit";
+  button.textContent = "Post";
+
+  form.appendChild(input);
+  form.appendChild(button);
+
+  form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const commentText = input.value.trim();
+
+    if (!commentText) {
+      alert("Please enter a comment.");
+      return;
+    }
+
+    button.disabled = true;
+
+    try {
+      const success = await createComment(
+        reviewId,
+        commentText,
+        parentCommentId
+      );
+
+      if (success) {
+        input.value = "";
+        await loadComments(reviewId);
+      }
+    }finally {
+      button.disabled = false;
+    }
+  });
+
+  return form;
+}
+
+// Load comment
+async function loadComments(reviewId) {
+  const token = localStorage.getItem("token");
+
+  const commentList = document.getElementById(`commentList-${reviewId}`);
+
+  if (!commentList) return;
+
+  try {
+    const response = await fetch(
+      `/api/comment/retrieve/${reviewId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      commentList.textContent = "Unable to load comment.";
+      return;
+    }
+
+    displayComments(data.comments, commentList);
+  } catch (error) {
+    console.error(error);
+    commentList.textContent = "Failed to load comments."
+  }
+}
+
+// display comment
+function displayComments(comments, commentList) {
+  commentList.innerHTML = "";
+
+  if (comments.length === 0) {
+    commentList.textContent = "No comments yet.";
+    return;
+  }
+
+  const topLevelComments = comments.filter(
+    comment => comment.parentCommentId === null
+  );
+
+  const commentMap = new Map(
+    comments.map(comment => [comment.commentId, comment])
+  );
+
+  function getRootId(comment) {
+    while (comment.parentCommentId !== null) {
+      comment = commentMap.get(comment.parentCommentId);
+
+      if(!comment) return null;
+    }
+    return comment.commentId;
+  }
+
+  topLevelComments.forEach(comment => {
+    const thread = document.createElement("div");
+    thread.classList.add("comment-thread");
+
+    thread.appendChild(createCommentCard(comment));
+
+    // Find all replies belonging to this thread
+    const replies = comments.filter(item =>
+      item.parentCommentId !== null &&
+      getRootId(item) === comment.commentId
+    );
+
+    if (replies.length > 0) {
+      const replyList = document.createElement("div");
+      replyList.classList.add("reply-list");
+      replyList.hidden = true;
+
+      const toggleButton = document.createElement("button");
+      toggleButton.type = "button";
+      toggleButton.classList.add("view-replies");
+
+      toggleButton.textContent = `View replies (${replies.length})`;
+
+      replies.forEach(reply => {
+        replyList.appendChild(createCommentCard(reply));
+      });
+
+      toggleButton.addEventListener("click", function () {
+        replyList.hidden = !replyList.hidden;
+
+        toggleButton.textContent = replyList.hidden
+          ? `View replies (${replies.length})`
+          : "Hide replies";
+      });
+
+      thread.appendChild(toggleButton);
+      thread.appendChild(replyList);
+    }
+
+    commentList.appendChild(thread);
+  });
+}
+
+function createCommentCard(comment) {
+  const card = document.createElement("div");
+  card.classList.add("comment-card");
+
+  if (comment.isDeleted) {
+    const message = document.createElement("p");
+
+    message.classList.add("deleted-comment");
+    message.textContent = "This comment has been deleted.";
+
+    card.appendChild(message);
+
+    return card;
+  }
+
+  const username = document.createElement("strong");
+  username.classList.add("comment-username");
+  username.textContent = comment.memberUsername;
+
+  const content = document.createElement("p");
+  content.classList.add("comment-content");
+
+  if (comment.parentUsername) {
+    const mention = document.createElement("span");
+    mention.classList.add("comment-mention");
+
+    mention.textContent = `@${comment.parentUsername} `;
+
+    content.appendChild(mention);
+  }
+
+  content.appendChild(document.createTextNode(comment.commentText));
+
+  card.appendChild(username);
+  card.appendChild(content);
+
+  const replyButton = document.createElement("button");
+
+  replyButton.type = "button";
+  replyButton.classList.add("reply-button");
+  replyButton.textContent = "Reply";
+
+  replyButton.addEventListener("click", function () {
+    //Remove any previously opened reply form
+    const existingForm = document.querySelector(".reply-form");
+
+    if (existingForm) {
+      existingForm.remove();
+    }
+
+    // Create reply form
+    const replyForm = createCommentForm(
+      comment.reviewId,
+      comment.commentId,
+      comment.memberUsername
+    );
+
+    replyForm.classList.add("reply-form");
+
+    card.appendChild(replyForm);
+
+    replyForm.querySelector("input").focus();
+  });
+
+  card.appendChild(replyButton);
+
+  const memberId = Number(localStorage.getItem("memberId"));
+
+  // Only the comment owner can see the Delete button
+  if (memberId === Number(comment.memberId)) {
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+    deleteButton.classList.add("delete-comment-button");
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", function () {
+      deleteComment(
+        comment.commentId,
+        comment.reviewId
+      );
+    });
+
+    card.appendChild(deleteButton);
+  }
+
+  return card;
 }
