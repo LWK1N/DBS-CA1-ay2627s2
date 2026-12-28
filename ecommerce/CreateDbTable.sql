@@ -571,17 +571,19 @@ CREATE OR REPLACE FUNCTION public.get_sale_order_summary(
     p_product_type VARCHAR DEFAULT NULL,
     p_gender VARCHAR DEFAULT NULL,
     p_status VARCHAR DEFAULT NULL,
-    p_sort_by VARCHAR DEFAULT 'total_spending'
+    p_sort_by VARCHAR DEFAULT 'order_date'
 )
 RETURNS TABLE (
-    product_id INTEGER,
+    order_id INTEGER,
+    order_datetime TIMESTAMP,
+    customer_name VARCHAR,
+    gender VARCHAR,
     product_name VARCHAR,
     product_type VARCHAR,
-    total_orders BIGINT,
-    total_customers BIGINT,
-    total_quantity NUMERIC,
-    total_spending NUMERIC,
-    latest_order_date TIMESTAMP,
+    quantity NUMERIC,
+    unit_price NUMERIC,
+    total_amount NUMERIC,
+    status VARCHAR,
     overall_orders BIGINT,
     overall_customers BIGINT,
     overall_revenue NUMERIC,
@@ -623,9 +625,9 @@ BEGIN
     IF p_sort_by IS NULL
         OR p_sort_by NOT IN (
             'order_date',
-            'total_spending',
-            'order_count',
-            'quantity'
+            'total_amount',
+            'customer_name',
+            'status'
         ) THEN
 
         RAISE EXCEPTION 'Invalid sorting order.';
@@ -638,19 +640,21 @@ BEGIN
     WITH filtered_sales AS (
         SELECT
             so.id AS order_id,
+            so.order_datetime,
             m.id AS customer_id,
+            m.username AS customer_name,
+            m.gender::VARCHAR AS gender,
             p.id AS product_id,
             p.name AS product_name,
             p.product_type,
             soi.quantity,
-            so.order_datetime,
-            so.status,
-            soi.quantity * p.unit_price AS line_amount
+            p.unit_price,
+            so.status
 
-        FROM public.member m
+        FROM public.sale_order so
 
-        JOIN public.sale_order so
-            ON m.id = so.member_id
+        JOIN public.member m
+            ON so.member_id = m.id
 
         JOIN public.sale_order_item soi
             ON so.id = soi.sale_order_id
@@ -671,91 +675,101 @@ BEGIN
     ),
 
     -- Group and aggregate each product
-    product_summary AS (
+    order_summary AS (
         SELECT
+            fs.order_id,
+            fs.order_datetime,
+            fs.customer_id,
+            fs.customer_name,
+            fs.gender,
             fs.product_id,
             fs.product_name,
             fs.product_type,
-            COUNT(DISTINCT fs.order_id) AS total_orders,
-            COUNT(DISTINCT fs.customer_id) AS total_customers,
-            SUM(fs.quantity) AS total_quantity,
-            COALESCE(
-                SUM(fs.line_amount)
-                FILTER (WHERE fs.status = 'COMPLETED'),
-                0
-            ) AS total_spending,
-            MAX(fs.order_datetime) AS latest_order_date
+            SUM(fs.quantity) AS quantity,
+            fs.unit_price,
+            SUM(fs.quantity * fs.unit_price) AS total_amount,
+            fs.status
 
         FROM filtered_sales fs
         GROUP BY
+            fs.order_id,
+            fs.order_datetime,
+            fs.customer_id,
+            fs.customer_name,
+            fs.gender,
             fs.product_id,
             fs.product_name,
-            fs.product_type
+            fs.product_type,
+            fs.unit_price,
+            fs.status
     ),
 
     -- Calculate overall dashboard statistics
     overall_summary AS (
         SELECT
-            COUNT(DISTINCT fs.order_id) AS overall_orders,
-            COUNT(DISTINCT fs.customer_id) AS overall_customers,
-            CoALESCE(
-                SUM(fs._amount)
-                FILTER (WHERE fs.status = 'COMPLETED'),
+            COUNT(DISTINCT os.order_id) AS overall_orders,
+            COUNT(DISTINCT os.customer_id) AS overall_customers,
+            COALESCE(
+                SUM(os.total_amount)
+                FILTER (WHERE os.status = 'COMPLETED'),
                 0
             ) AS overall_revenue,
-            COUNT(DISTINCT fs.order_id)
-                FILTER (WHERE fs.status = 'COMPLETED')
+            COUNT(DISTINCT os.order_id)
+                FILTER (WHERE os.status = 'COMPLETED')
                 AS completed_orders
         
-        FROM filtered_sales fs
+        FROM order_summary os
     )
 
     SELECT
-        ps.product_id,
-        ps.product_name,
-        ps.product_type,
-        ps.total_orders,
-        ps.total_customers,
-        ps.total_quantity,
-        ps.total_spending,
-        ps.latest_order_date,
-        os.overall_orders,
-        os.overall_customers,
-        os.overall_revenue,
+        o.order_id,
+        o.order_datetime,
+        o.customer_name,
+        o.gender,
+        o.product_name,
+        o.product_type,
+        o.quantity,
+        o.unit_price,
+        o.total_amount,
+        o.status,
+        s.overall_orders,
+        s.overall_customers,
+        s.overall_revenue,
         COALESCE(
             ROUND(
-                os.overall_revenue / NULLIF(os.completed_orders, 0),
+                s.overall_revenue / NULLIF(s.completed_orders, 0),
                 2
             ),
             0
         )
 
-    FROM product_summary ps
+    FROM order_summary o
 
-    CROSS JOIN overall_summary os
+    CROSS JOIN overall_summary s
 
     -- Sorting
     ORDER BY
         CASE
-            WHEN p_sort_by = 'order-date'
-            THEN ps.latest_order_date
+            WHEN p_sort_by = 'order_date'
+            THEN o.order_datetime
         END DESC,
 
         CASE
-            WHEN p_sort_by = 'total_spending'
-            THEN ps.total_spending
+            WHEN p_sort_by = 'total_amount'
+            THEN o.total_amount
         END DESC,
 
         CASE
-            WHEN p_sort_by = 'order_count'
-            THEN ps.total_orders
-        END DESC,
+            WHEN p_sort_by = 'customer_name'
+            THEN o.customer_name
+        END ASC,
 
         CASE
-            WHEN p_sort_by = 'quantity'
-            THEN ps.total_quantity
-        END DESC,
+            WHEN p_sort_by = 'status'
+            THEN o.status
+        END ASC,
 
-        ps.product_id ASC;
+        o.order_id DESC,
+        o.product_id ASC;
 END;
 $$;
