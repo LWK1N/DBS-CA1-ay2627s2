@@ -1,7 +1,19 @@
 const { query } = require("../config/database");
 
 const getAllProducts = async () => {
-  const result = await query("SELECT * FROM public.product ORDER BY id");
+  const sql = `
+    SELECT
+      p.*,
+      r.average_rating,
+      r.review_count
+    FROM public.product p
+    LEFT JOIN public.get_product_rating_summary() r
+      ON p.id = r.product_id
+    ORDER BY p.id
+  `;
+
+  const result = await query(sql);
+
   return result.rows;
 };
 

@@ -773,3 +773,25 @@ BEGIN
         o.product_id ASC;
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.get_product_rating_summary()
+RETURNS TABLE (
+    product_id INTEGER,
+    average_rating NUMERIC,
+    review_count BIGINT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        p.id,
+        ROUND(AVG(r.rating), 1),
+        COUNT(r.id)
+    FROM public.product p
+    LEFT JOIN public.review r
+        ON p.id = r.product_id
+    GROUP BY p.id
+    ORDER BY p.id;
+END;
+$$;

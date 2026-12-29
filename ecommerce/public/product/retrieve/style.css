@@ -591,3 +591,54 @@ body {
     font-size: 13px;
     margin: 5px 0;
 }
+
+/* Product Rating */
+
+.product-rating {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 12px;
+}
+
+.rating-stars {
+    color: #f5a623;
+    font-size: 19px;
+    letter-spacing: 1px;
+}
+
+.rating-number {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+}
+
+.rating-count {
+    font-size: 13px;
+    color: #777;
+}
+
+/* Comment Header */
+
+.comment-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+
+.author-badge {
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 20px;
+}
+
+.comment-date {
+    color: #94a3b8;
+    font-size: 11px;
+}

@@ -67,7 +67,12 @@ async function createComment(
 // 3. Display a success or error message
 // =============================================================
 async function deleteComment(commentId, reviewId) {
-  if (!confirm("Are you sure you want to delete this comment?")) {
+  const confirmed = await showDeleteConfirmation(
+    "Delete Comment?",
+    "Are you sure you want to delete this comment?"
+  );
+  
+  if (!confirmed) {
     return;
   }
 
@@ -133,6 +138,11 @@ function renderProducts(products) {
 
   grid.innerHTML = products.map((p) => {
     const canReview = reviewableProductIds.includes(Number(p.id));
+    const reviewCount = Number(p.reviewCount || 0);
+    const averageRating = Number(p.averageRating || 0);
+    const filledStars = Math.round(averageRating);
+    const stars = "★".repeat(filledStars) +
+                  "☆".repeat(5 - filledStars);
     const stockClass = p.stockQuantity === 0 ? "out" : p.stockQuantity < 20 ? "low" : "";
     const stockLabel = p.stockQuantity === 0 ? "Out of Stock" : `${p.stockQuantity} in stock`;
     return `
@@ -143,6 +153,20 @@ function renderProducts(products) {
         </div>
         <div class="product-body">
           <div class="product-name">${p.name}</div>
+          <div class="product-rating"> 
+            <span class="rating-stars">${stars}</span>
+
+            <span class="rating-number">
+              ${reviewCount > 0
+                ? averageRating.toFixed(1)
+                : "No ratings"
+              }
+            </span>
+
+            <span class="rating-count">
+              (${reviewCount} reviews)
+            </span>
+          </div>
           <div class="product-description">${p.description || "No description available."}</div>
           <div class="product-country">🌏 Made in ${p.country || "N/A"}</div>
           <div class="product-meta">
@@ -293,6 +317,7 @@ async function viewReviews(productId) {
 
       commentList.id = `commentList-${review.id}`;
       commentList.classList.add("comment-list");
+      commentList.dataset.authorId = review.memberId;
 
       commentSection.appendChild(commentList);
 
@@ -434,6 +459,7 @@ async function loadComments(reviewId) {
 // display comment
 function displayComments(comments, commentList) {
   commentList.innerHTML = "";
+  const authorId = Number(commentList.dataset.authorId);
 
   if (comments.length === 0) {
     commentList.textContent = "No comments yet.";
@@ -461,7 +487,7 @@ function displayComments(comments, commentList) {
     const thread = document.createElement("div");
     thread.classList.add("comment-thread");
 
-    thread.appendChild(createCommentCard(comment));
+    thread.appendChild(createCommentCard(comment, authorId));
 
     // Find all replies belonging to this thread
     const replies = comments.filter(item =>
@@ -481,7 +507,7 @@ function displayComments(comments, commentList) {
       toggleButton.textContent = `View replies (${replies.length})`;
 
       replies.forEach(reply => {
-        replyList.appendChild(createCommentCard(reply));
+        replyList.appendChild(createCommentCard(reply, authorId));
       });
 
       toggleButton.addEventListener("click", function () {
@@ -500,7 +526,7 @@ function displayComments(comments, commentList) {
   });
 }
 
-function createCommentCard(comment) {
+function createCommentCard(comment, authorId) {
   const card = document.createElement("div");
   card.classList.add("comment-card");
 
@@ -533,7 +559,40 @@ function createCommentCard(comment) {
 
   content.appendChild(document.createTextNode(comment.commentText));
 
-  card.appendChild(username);
+  const commentHeader = document.createElement("div");
+  commentHeader.className = "comment-header";
+
+  commentHeader.appendChild(username);
+
+  // Identify the original review author
+  if (Number(comment.memberId) === authorId) {
+    const authorBadge = document.createElement("span");
+
+    authorBadge.className = "author-badge";
+    authorBadge.textContent = "Author";
+
+    commentHeader.appendChild(authorBadge);
+  }
+
+  // Display comment date
+  const commentDate = document.createElement("span");
+  commentDate.className = "comment-date";
+
+  if (comment.createdAt) {
+    const date = new Date(comment.createdAt);
+
+    if (!Number.isNaN(date.getTime())) {
+      commentDate.textContent = date.toLocaleDateString("en-SG", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    }
+  }
+
+  commentHeader.appendChild(commentDate);
+
+  card.appendChild(commentHeader);
   card.appendChild(content);
 
   const replyButton = document.createElement("button");

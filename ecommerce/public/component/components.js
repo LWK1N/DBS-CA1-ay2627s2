@@ -3,13 +3,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Load Navbar
         await loadComponent(
             "navbar-container",
-            "/components/navbar.html"
+            "/component/navbar.html"
         );
 
         // Load Footer
         await loadComponent(
             "footer-container",
-            "/components/footer.html"
+            "/component/footer.html"
         );
 
         // Display username
@@ -60,4 +60,97 @@ async function loadComponent(elementId, filePath) {
     }
 
     container.innerHTML = await response.text();
+}
+
+// Reusable Notification
+function showNotification(message, type = "success") {
+    const existing = document.getElementById("appNotification");
+
+    if (existing) {
+        existing.remove();
+    }
+
+    const notification = document.createElement("div");
+
+    notification.id = "appNotification";
+    notification.className = `app-notification ${type === "error" ? "error" : "success"}`;
+
+    notification.setAttribute(
+        "role",
+        type === "error" ? "alert" : "status"
+    );
+
+    const content = document.createElement("div");
+
+    const title = document.createElement("strong");
+    title.textContent = type === "error" ? "Error" : "Success";
+
+    const description = document.createElement("p");
+    description.textContent = message;
+
+    content.appendChild(title);
+    content.appendChild(description);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "x";
+    closeBtn.className = "notification-close";
+    closeBtn.setAttribute("aria-label", "Close notification");
+
+    closeBtn.addEventListener("click", () => {
+        notification.remove();
+    });
+
+    notification.appendChild(content);
+    notification.appendChild(closeBtn);
+
+    document.body.appendChild(notification);
+
+    // Automatically close after 5 seconds
+    setTimeout(() => {
+        notification.remove();
+    }, 5000);
+}
+
+// Reusable Delete Confirmation
+function showDeleteConfirmation(title, message) {
+    return new Promise((resolve) => {
+        const dialog = document.createElement("dialog");
+        dialog.className = "delete-dialog";
+
+        dialog.innerHTML = `
+            <form method="dialog">
+                <div class="delete-icon">!</div>
+                <h2 class="delete-title"></h2>
+                <p class="delete-message"></p>
+                
+                <div class="delete-actions">
+                    <button class="delete-cancel"
+                            value="cancel" autofocus>
+                        Cancel
+                    </button>
+                    
+                    <button class="delete-confirm"
+                            value="confirm">
+                        Delete
+                    </button>
+                </div>
+            </form>
+        `;
+
+        dialog.querySelector(".delete-title").textContent = title;
+        dialog.querySelector(".delete-message").textContent = message;
+
+        dialog.setAttribute("aria-label", title);
+
+        document.body.appendChild(dialog);
+
+        dialog.addEventListener("close", () => {
+            const confirmed = dialog.returnValue === "confirm";
+
+            dialog.remove();
+            resolve(confirmed);
+        }, {once: true});
+
+        dialog.showModal();
+    });
 }
