@@ -1,18 +1,21 @@
+// Initialize shared website components once the page has loaded.
+// Reuse the same navbar and footer across multiple pages
+// to maintain a consistent layout and reduce duplicated HTML.
 document.addEventListener("DOMContentLoaded", async () => {
     try {
-        // Load Navbar
+        // Load reusable HTML components asynchronously from separate files.
         await loadComponent(
             "navbar-container",
             "/component/navbar.html"
         );
 
-        // Load Footer
         await loadComponent(
             "footer-container",
             "/component/footer.html"
         );
 
-        // Display username
+        // Retrieve the logged-in username from localStorage
+        // and display it in the shared navigation bar.
         const username = localStorage.getItem("username") || "User";
 
         const navUsername = document.getElementById("navUsername");
@@ -21,7 +24,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             navUsername.textContent = username;
         }
 
-        // Logout functionality
+        // Clear locally stored authentication information
+        // and redirect the member to the login page.
         const logoutBtn = document.getElementById("logoutBtn");
 
         if (logoutBtn) {
@@ -31,7 +35,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         }
 
-        // Highlight the current page
+        // Compare the current URL with each navigation link.
+        // Remove trailing slashes to ensure consistent path comparison,
+        // then highlight the active navigation item.
         document.querySelectorAll(".nav-link").forEach(link => {
             const currentPath = window.location.pathname.replace(/\/$/, "");
             const linkPath = new URL(link.href).pathname.replace(/\/$/, "");
@@ -45,25 +51,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 });
 
-// Reusable function to load HTML components
+// Retrieve an external HTML component using the Fetch API
+// and insert it into the specified page container.
 async function loadComponent(elementId, filePath) {
     const container = document.getElementById(elementId);
 
+    // Skip loading if the current page does not contain
+    // the required component container.
     if (!container) {
         return;
     }
 
     const response = await fetch(filePath);
 
+    // Handle unsuccessful component requests.
     if (!response.ok) {
         throw new Error(`Failed to load ${filePath}`);
     }
 
+    // Insert the reusable HTML into the page.
     container.innerHTML = await response.text();
 }
 
 // Reusable Notification
+// Display success or error feedback across different pages.
+// Notifications can be closed manually or automatically
+// dismissed after five seconds.
 function showNotification(message, type = "success") {
+    // Remove an existing notification to prevent overlapping messages.
     const existing = document.getElementById("appNotification");
 
     if (existing) {
@@ -73,8 +88,12 @@ function showNotification(message, type = "success") {
     const notification = document.createElement("div");
 
     notification.id = "appNotification";
+
+    // Apply the appropriate visual style based on the notification type.
     notification.className = `app-notification ${type === "error" ? "error" : "success"}`;
 
+    // Provide accessible feedback for assistive technologies.
+// Errors use the alert role, while success messages use status.
     notification.setAttribute(
         "role",
         type === "error" ? "alert" : "status"
@@ -86,6 +105,7 @@ function showNotification(message, type = "success") {
     title.textContent = type === "error" ? "Error" : "Success";
 
     const description = document.createElement("p");
+    // Display the message as plain text rather than executable HTML.
     description.textContent = message;
 
     content.appendChild(title);
@@ -112,11 +132,16 @@ function showNotification(message, type = "success") {
 }
 
 // Reusable Delete Confirmation
+// Display a modal dialog before performing a destructive action.
+// Return a Promise that resolves to true when deletion is
+// confirmed, or false when the user cancels.
 function showDeleteConfirmation(title, message) {
     return new Promise((resolve) => {
         const dialog = document.createElement("dialog");
         dialog.className = "delete-dialog";
 
+        // Create the confirmation dialog with Cancel and Delete buttons.
+        // The dialog form returns the selected button value when closed.
         dialog.innerHTML = `
             <form method="dialog">
                 <div class="delete-icon">!</div>
@@ -137,6 +162,8 @@ function showDeleteConfirmation(title, message) {
             </form>
         `;
 
+        // Insert the supplied title and message using textContent
+        // to avoid interpreting dynamic content as HTML.
         dialog.querySelector(".delete-title").textContent = title;
         dialog.querySelector(".delete-message").textContent = message;
 
@@ -144,6 +171,8 @@ function showDeleteConfirmation(title, message) {
 
         document.body.appendChild(dialog);
 
+        // Determine whether deletion was confirmed,
+        // remove the temporary dialog and return the result.
         dialog.addEventListener("close", () => {
             const confirmed = dialog.returnValue === "confirm";
 
@@ -151,6 +180,8 @@ function showDeleteConfirmation(title, message) {
             resolve(confirmed);
         }, {once: true});
 
+        // Open the dialog as a modal to prevent interaction
+        // with the underlying page until it is dismissed.
         dialog.showModal();
     });
 }

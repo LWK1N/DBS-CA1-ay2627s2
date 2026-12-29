@@ -1,16 +1,22 @@
 const commentModel = require("../models/commentModel");
 
-// Create Comment
-module.exports.createComment = async (requestAnimationFrame, res) => {
+// Create a top-level comment or reply to an existing comment.
+// Comment permissions are enforced by the database stored procedure.
+module.exports.createComment = async (req, res) => {
     try {
-        const memberId = requestAnimationFrame.user.id;
+        // Obtain the authenticated member ID from the JWT token.
+        const memberId = req.user.id;
 
+        // A null parentCommentId represents a top-level comment.
+        // A specified parentCommentId represents a reply.
         const {
             reviewId,
             commentText,
             parentCommentId = null
-        } = requestAnimationFrame.body;
+        } = req.body;
 
+        // The stored procedure validates the review, comment content,
+        // member permissions and parent comment relationship.
         await commentModel.createComment(
             memberId,
             reviewId,
@@ -46,8 +52,10 @@ module.exports.createComment = async (requestAnimationFrame, res) => {
     }
 };
 
+// Retrieve all comments and replies belonging to a specific review.
 module.exports.getComments = async function (req, res) {
     try {
+        // Convert and validate the review ID from the URL parameter.
         const reviewId = Number(req.params.reviewId);
 
         if (!Number.isInteger(reviewId) || reviewId <= 0) {
@@ -56,6 +64,8 @@ module.exports.getComments = async function (req, res) {
             });
         }
 
+        // Retrieve comment records, including parent comment
+        // information used to construct the reply threads.
         const comments = await commentModel.getComments(reviewId);
 
         return res.status(200).json({
@@ -65,6 +75,7 @@ module.exports.getComments = async function (req, res) {
     } catch (error) {
         console.error(error);
 
+        // Handle custom database validation errors.
         if (error.code === "P0001") {
             return res.status(400).json({
                 message: error.message
@@ -77,11 +88,15 @@ module.exports.getComments = async function (req, res) {
     }
 };
 
+// Delete a comment owned by the authenticated member.
  module.exports.deleteComment = async function (req, res) {
     try {
+        // Obtain the member ID from the verified JWT token.
         const memberId = req.user.id;
+
         const commentId = Number(req.body.commentId);
 
+        // Reject invalid comment IDs before calling the model.
         if (!Number.isInteger(commentId) || commentId <= 0) {
             return res.status(400).json({
                 success: false,
@@ -89,6 +104,9 @@ module.exports.getComments = async function (req, res) {
             });
         }
 
+        // The stored procedure checks comment ownership.
+        // Comments with replies use soft deletion to preserve
+        // the existing discussion structure.
         await commentModel.deleteComment(memberId, commentId);
 
         return res.status(200).json({
@@ -98,6 +116,8 @@ module.exports.getComments = async function (req, res) {
     } catch (error) {
         console.error(error);
 
+        // Handle unauthorized deletion or nonexistent comment errors
+        // raised by the database stored procedure.
         if (error.code === "P0001") {
             return res.status(400).json({
                 success: false,

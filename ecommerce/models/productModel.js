@@ -1,6 +1,11 @@
 const { query } = require("../config/database");
 
+// Retrieve all products together with their average ratings
+// and total number of reviews.
 const getAllProducts = async () => {
+  // Use LEFT JOIN to include products without any reviews.
+  // The database function calculates the rating statistics
+  // using aggregate operations.
   const sql = `
     SELECT
       p.*,

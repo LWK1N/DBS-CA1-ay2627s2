@@ -1,5 +1,9 @@
 // TODO: Implement the necessary code to retrieve and
 // display all reviews for a product, along with their comments.
+
+// Retrieve and display the authenticated member's own reviews.
+// Allow the member to manage existing reviews through
+// the edit and delete pages.
 document.addEventListener("DOMContentLoaded", () => {
     const token = localStorage.getItem("token");
     if (!token) {
@@ -11,11 +15,15 @@ document.addEventListener("DOMContentLoaded", () => {
     loadReviews();
 });
 
-// Load Reviews
+// Retrieve Member Reviews
+// Send an authenticated GET request to retrieve reviews
+// belonging to the currently logged-in member.
 async function loadReviews() {
     const token = localStorage.getItem("token");
 
     try {
+        // Include the JWT token so the backend can identify the member
+        // and retrieve only their own reviews.
         const response = await fetch(
             "/api/review/retrieve/all",
             {
@@ -32,6 +40,7 @@ async function loadReviews() {
             return;
         }
 
+        // Pass the retrieved review records to the rendering function.
         renderReviews(data.reviews);
     } catch (error) {
         console.error(error);
@@ -39,18 +48,23 @@ async function loadReviews() {
     }
 }
 
-// Render Reviews
+// Render Review Cards
+// Display the member's reviews, ratings, content,
+// last updated timestamps and management actions.
 function renderReviews(reviews) {
     const reviewList = document.getElementById("reviewList");
+
+    // Display the total number of reviews returned by the API.
     const reviewCount = document.getElementById("reviewCount");
 
     // Display number of reviews
     reviewCount.textContent = `Showing ${reviews.length} review${reviews.length === 1 ? "" : "s"}`;
 
-    // Clear previous reviws
+    // Remove previously displayed reviews to prevent duplication.
     reviewList.replaceChildren();
 
-    // Check whether the member has reviews
+    // Display an empty state when the member has not submitted
+    // any product reviews.
     if (reviews.length === 0) {
         reviewList.innerHTML = `
             <div class="empty-state">
@@ -66,7 +80,7 @@ function renderReviews(reviews) {
         return;
     }
 
-    // Display each review
+    // Generate a review card dynamically for each retrieved review.
     reviews.forEach(review => {
 
         // Create review card
@@ -82,7 +96,7 @@ function renderReviews(reviews) {
         const ratingRow = document.createElement("div");
         ratingRow.className = "rating-row";
 
-        // Rating stars
+        // Convert the numerical rating into a five-star visual display.
         const stars = document.createElement("span");
         stars.className = "review-stars";
 
@@ -98,7 +112,8 @@ function renderReviews(reviews) {
         ratingRow.appendChild(stars);
         ratingRow.appendChild(ratingValue);
 
-        // Review content
+        // Display review content using textContent to prevent
+        // user-submitted text from being interpreted as HTML.
         const content = document.createElement("p");
         content.className = "review-content";
         content.textContent = review.reviewText;
@@ -113,7 +128,8 @@ function renderReviews(reviews) {
         const actions = document.createElement("div");
         actions.className = "review-actions";
 
-        // Edit button
+        // Navigate to the update page with the selected review ID
+        // passed through the URL query parameter.
         const editButton = document.createElement("button");
         editButton.className = "btn-edit";
         editButton.textContent = "Edit";
@@ -122,7 +138,8 @@ function renderReviews(reviews) {
             window.location.href = `/review/update?id=${review.reviewId}`;
         });
 
-        // Delete button
+        // Navigate to the deletion confirmation page
+        // using the selected review ID.
         const deleteButton = document.createElement("button");
         deleteButton.className = "btn-delete";
         deleteButton.textContent = "Delete";
@@ -141,21 +158,23 @@ function renderReviews(reviews) {
         card.appendChild(date);
         card.appendChild(actions);
 
-        // Add review card to the list
+        // Insert the completed review card into the review list.
         reviewList.appendChild(card);
         });
 }
 
-// Format Date
+// Validate and format the review timestamp using
+// Singapore date and time conventions.
+// Return a fallback value if the timestamp is invalid.
 function formatDate(dateString) {
     if (!dateString) {
-        return "Unvailable";
+        return "ailable";
     }
 
     const  date = new Date(dateString);
 
     if (Number.isNaN(date.getTime())) {
-        return "Unvailable";
+        return "Unavailable";
     }
 
     return date.toLocaleDateString("en-SG", {
@@ -167,7 +186,8 @@ function formatDate(dateString) {
     });
 }
 
-// Display Message
+// Display feedback when review retrieval fails
+// and update the review count to indicate the error.
 function showMessage(text, type) {
     const message = document.getElementById("message");
 

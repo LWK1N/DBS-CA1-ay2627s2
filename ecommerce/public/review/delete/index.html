@@ -11,9 +11,10 @@
     <link rel="stylesheet" href="/review/delete/style.css">
 </head>
 <body>
+    <!-- Reusable navigation bar -->
     <div id="navbar-container"></div>
 
-    <!-- Page Header -->
+    <!-- Review deletion page heading -->
     <header class="page-header">
         <h1>Delete Review</h1>
 
@@ -29,7 +30,7 @@
         <div class="delete-card">
             <h2>Confirm Deletion</h2>
 
-            <!-- Selected Review -->
+            <!-- Display the selected review before deletion -->
             <div id="reviewDetails" class="review-details">
                 <h3 id="productName">Loading review...</h3>
 
@@ -40,7 +41,7 @@
                 <p id="reviewDate" class="review-date"></p>
             </div>
 
-            <!-- Warning -->
+            <!-- Inform the member about permanent cascade deletion -->
             <div class="warning-box">
                 <strong>Warning!</strong>
 
@@ -51,15 +52,16 @@
                 </p>
             </div>
 
-            <!-- Message -->
+            <!-- Display deletion success or error messages -->
             <div id="message" class="message hidden" role="status"></div>
 
-            <!-- Action Buttons -->
+            <!-- Allow the member to confirm or cancel deletion -->
             <div class="form-actions">
                 <a href="/review/retrieve/all" class="btn-cancel">
                     Cancel
                 </a>
 
+                <!-- Keep deletion disabled until review ownership is verified -->
                 <button
                     type="button"
                     id="deleteButton"
@@ -74,8 +76,8 @@
     <!-- Reusable Footer -->
     <div id="footer-container"></div>
 
+    <!-- Load shared components before review deletion functionality -->
     <script src="/component/components.js"></script>
-
     <script src="/review/delete/script.js"></script>
 </body>
 </html>

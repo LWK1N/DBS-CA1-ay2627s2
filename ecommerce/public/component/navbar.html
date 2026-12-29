@@ -1,29 +1,37 @@
+<!-- Reusable navigation bar shared across member pages -->
 <nav class="navbar">
 
+    <!-- Website brand and link to the product listing -->
     <div class="nav-brand">
         <a href="/product/retrieve">
             💧 HydroMax Shop
         </a>
     </div>
 
+    <!-- Member navigation and account controls -->
     <div class="nav-links">
 
+        <!-- Username populated dynamically from localStorage -->
         <span class="nav-welcome">
             Welcome, <strong id="navUsername">User</strong>
         </span>
 
+        <!-- Product catalogue -->
         <a href="/product/retrieve" class="nav-link">
             Products
         </a>
 
+        <!-- Member's review management page -->
         <a href="/review/retrieve/all" class="nav-link">
             My Reviews
         </a>
 
+        <!-- Review submission page -->
         <a href="/review/create" class="nav-link">
             Write a Review
         </a>
 
+        <!-- Logout event is handled by components.js -->
         <button id="logoutBtn" class="btn-logout">
             Logout
         </button>

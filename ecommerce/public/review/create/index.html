@@ -11,12 +11,13 @@
 </head>
 
 <body>
+    <!-- Container for reusable navigation bar -->
     <div id="navbar-container"></div>
 
-    <!-- Page Header -->
+    <!-- Review creation page heading -->
      <header class="page-header">
         <h1>Write a Review</h1>
-        <p>Share your experience with youe HydroMax purchase.</p>
+        <p>Share your experience with your HydroMax purchase.</p>
      </header>
 
      <!-- Main Content -->
@@ -31,7 +32,7 @@
 
             <form id="reviewForm">
 
-                <!-- Product -->
+                <!-- Dropdown populated with eligible products -->
                 <div class="form-group">
                     <label for="productId">Product</label>
 
@@ -44,7 +45,7 @@
                     </p>
                 </div>
 
-                <!-- Rating -->
+                	<!-- Interactive 1-to-5 star rating selection -->
                 <div class="form-group">
                     <label>Rating</label>
 
@@ -61,7 +62,7 @@
                     </p>
                 </div>
 
-                <!-- Review Content -->
+                <!-- Required review content input -->
                 <div class="form-group">
                     <label for="reviewText">Review</label>
 
@@ -73,10 +74,10 @@
                     ></textarea>
                 </div>
 
-                <!-- Success / Error Message -->
+                <!-- Display review submission feedback -->
                 <div id="message" class="message hidden" role="status"></div>
 
-                <!-- Buttons -->
+                <!-- Review submission and cancellation controls -->
                 <div class="form-actions">
                     <a href="/product/retrieve" class="btn-cancel">
                         Cancel
@@ -90,8 +91,10 @@
         </div>
     </main>
 
+    <!-- Container for reusable footer -->
     <div id="footer-container"></div>
 
+    <!-- Load shared components before review creation logic -->
     <script src="/component/components.js"></script>
     <script src="/review/create/script.js"></script>
 </body>

@@ -1,4 +1,6 @@
 let allProducts = [];
+
+// Store product IDs that the member is eligible to review.
 let reviewableProductIds = [];
 
 document.addEventListener("DOMContentLoaded", async() => {
@@ -10,7 +12,8 @@ document.addEventListener("DOMContentLoaded", async() => {
     window.location.href = "/auth/login";
     return;
   }
-  // Load eligible products first
+  
+  // Retrieve review eligibility before displaying product cards.
   await loadReviewableProducts();
 
   await loadProducts();
@@ -23,6 +26,9 @@ document.addEventListener("DOMContentLoaded", async() => {
 // 2. Send a POST request to /api/comment/create
 // 3. Display a success or error message
 // =============================================================
+
+// Create a top-level comment or reply using an authenticated
+// POST request and return whether the submission was successful.
 async function createComment(
   reviewId,
   commentText,
@@ -66,6 +72,9 @@ async function createComment(
 // 2. Send a DELETE request to /api/comment/delete
 // 3. Display a success or error message
 // =============================================================
+
+// Confirm deletion before sending the DELETE request.
+// Refresh the comment list after successful deletion.
 async function deleteComment(commentId, reviewId) {
   const confirmed = await showDeleteConfirmation(
     "Delete Comment?",
@@ -137,9 +146,14 @@ function renderProducts(products) {
   }
 
   grid.innerHTML = products.map((p) => {
+    // Check whether the member is eligible to review this product.
     const canReview = reviewableProductIds.includes(Number(p.id));
     const reviewCount = Number(p.reviewCount || 0);
+
+    // Retrieve the average rating and review count calculated
+// by the PostgreSQL function and convert the rating into stars.
     const averageRating = Number(p.averageRating || 0);
+
     const filledStars = Math.round(averageRating);
     const stars = "★".repeat(filledStars) +
                   "☆".repeat(5 - filledStars);
@@ -206,6 +220,8 @@ function filterProducts() {
   renderProducts(filtered);
 }
 
+// Validate review eligibility before redirecting
+// the member to the review creation page.
 function goToReview(productId) {
   // Check review eligibility
   if (!reviewableProductIds.includes(Number(productId))) {
@@ -221,6 +237,7 @@ function goToReview(productId) {
     return;
   }
 
+  // Store the selected product information for the review form.
   localStorage.setItem("selectedProductId", productId);
   localStorage.setItem("selectedProductName", product.name);
   window.location.href = "/review/create";
@@ -237,7 +254,8 @@ function showError(msg) {
   el.className = "message error";
 }
 
-// View Product Reviews
+// Retrieve and display product reviews and their associated comments
+// inside the review modal.
 async function viewReviews(productId) {
   const token = localStorage.getItem("token");
   const modal = document.getElementById("reviewModal");
@@ -317,6 +335,8 @@ async function viewReviews(productId) {
 
       commentList.id = `commentList-${review.id}`;
       commentList.classList.add("comment-list");
+
+      // Store the review author's ID for identifying author replies.
       commentList.dataset.authorId = review.memberId;
 
       commentSection.appendChild(commentList);
@@ -340,12 +360,13 @@ async function viewReviews(productId) {
   }
 }
 
-// Close Reviews
+// Close the review modal without leaving the product page.
 function closeReviews() {
   document.getElementById("reviewModal").close();
 }
 
-// Load products eligible for review
+// Retrieve products eligible for review based on completed
+// purchases and existing review records.
 async function loadReviewableProducts() {
   const token = localStorage.getItem("token");
 
@@ -371,7 +392,8 @@ async function loadReviewableProducts() {
   }
 }
 
-// Creat comment and reply
+// Generate a reusable form for top-level comments and replies.
+// The optional parent comment ID identifies the reply relationship.
 function createCommentForm(reviewId, parentCommentId = null, replyUsername = null) {
   const form = document.createElement("form");
   form.classList.add("comment-form");
@@ -403,6 +425,7 @@ function createCommentForm(reviewId, parentCommentId = null, replyUsername = nul
       return;
     }
 
+    // Prevent duplicate submissions while processing the request.
     button.disabled = true;
 
     try {
@@ -424,7 +447,7 @@ function createCommentForm(reviewId, parentCommentId = null, replyUsername = nul
   return form;
 }
 
-// Load comment
+// Retrieve all comments and replies associated with a review.
 async function loadComments(reviewId) {
   const token = localStorage.getItem("token");
 
@@ -456,7 +479,8 @@ async function loadComments(reviewId) {
   }
 }
 
-// display comment
+// Group comments and nested replies into discussion threads
+// while maintaining the same indentation level for replies.
 function displayComments(comments, commentList) {
   commentList.innerHTML = "";
   const authorId = Number(commentList.dataset.authorId);
@@ -470,10 +494,13 @@ function displayComments(comments, commentList) {
     comment => comment.parentCommentId === null
   );
 
+  // Create a lookup map for locating parent comments by ID.
   const commentMap = new Map(
     comments.map(comment => [comment.commentId, comment])
   );
 
+  // Trace the parent comment relationships to identify
+  // the original top-level comment of each reply.
   function getRootId(comment) {
     while (comment.parentCommentId !== null) {
       comment = commentMap.get(comment.parentCommentId);
@@ -526,10 +553,14 @@ function displayComments(comments, commentList) {
   });
 }
 
+// Generate a comment card with username, content, date,
+// author label, reply button and ownership-based deletion.
 function createCommentCard(comment, authorId) {
   const card = document.createElement("div");
   card.classList.add("comment-card");
 
+  // Display a placeholder for deleted comments to preserve
+  // the existing reply structure.
   if (comment.isDeleted) {
     const message = document.createElement("p");
 
@@ -548,6 +579,7 @@ function createCommentCard(comment, authorId) {
   const content = document.createElement("p");
   content.classList.add("comment-content");
 
+  // Display the username of the member being replied to.
   if (comment.parentUsername) {
     const mention = document.createElement("span");
     mention.classList.add("comment-mention");
@@ -635,6 +667,7 @@ function createCommentCard(comment, authorId) {
     deleteButton.classList.add("delete-comment-button");
     deleteButton.textContent = "Delete";
 
+    // Only display the Delete button to the comment owner.
     deleteButton.addEventListener("click", function () {
       deleteComment(
         comment.commentId,

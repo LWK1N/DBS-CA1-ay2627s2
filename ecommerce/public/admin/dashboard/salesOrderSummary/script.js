@@ -1,12 +1,16 @@
 // Basic instructions are provided to guide students.
 // Students are required to implement any additional code deem necessary
-
 // for their app to work.
+
+// Initialize the admin dashboard after the page has loaded.
+// Check the login status, display the administrator's username,
+// and automatically retrieve all sales orders.
 document.addEventListener("DOMContentLoaded", () => {
   const token = localStorage.getItem("token");
   const role = localStorage.getItem("role");
 
-  // Redirect non-admins away
+  // Redirect unauthenticated users and non-admin members.
+  // Admin authorization is also enforced by the backend middleware.
   if (!token || parseInt(role) !== 1) {
     window.location.href = "/auth/login";
     return;
@@ -23,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadSummary();
 });
 
+// Convert a JavaScript Date object into YYYY-MM-DD format.
 function formatDate(date) {
   return date.toISOString().split("T")[0];
 }
@@ -35,11 +40,17 @@ function formatDate(date) {
 // 3. Display the results in the table 
 // 4. Update the stat cards with the summary data
 // =============================================================
+
+// Retrieve Sales Order Summary
+// Collect the selected filters and sorting option, then send
+// an authenticated GET request to the sales summary API.
+// Display the returned sales records and summary statistics.
 async function loadSummary() {
   const token = localStorage.getItem("token");
 
   const params = new URLSearchParams();
 
+  // Collect all filter values from the dashboard inputs.
   const filters = {
     startDate: document.getElementById("startDate").value,
     endDate: document.getElementById("endDate").value,
@@ -49,6 +60,8 @@ async function loadSummary() {
     status: document.getElementById("statusFilter").value
   };
 
+  // Include only selected filter values in the query parameters.
+  // Empty values are omitted to allow unfiltered searches.
   for (const [key, value] of Object.entries(filters)) {
     if (value) {
       params.append(key, value);
@@ -64,6 +77,7 @@ async function loadSummary() {
   document.getElementById("resultCount").textContent = "Loading...";
 
   try {
+    // Send the request with the JWT token for authentication.
     const response = await fetch(
       `/api/admin/dashboard/salesOrderSummary?${params.toString()}`,
       {
@@ -75,6 +89,7 @@ async function loadSummary() {
 
     const data = await response.json();
 
+    // Update the table and summary cards using the API response.
     if (response.ok && data.success) {
       renderTable(data.data);
       updateStatCards(data.data);
@@ -106,6 +121,10 @@ async function loadSummary() {
 // 2. Loop through the rows and generate HTML table rows
 // 3. Dispaly the rows in the table body
 // =============================================================
+
+// Render Sales Order Table
+// Convert the database results into HTML table rows,
+// format dates and currency values, and display order statuses.
 function renderTable(rows) {
   const tbody = document.getElementById("summaryTableBody");
 
@@ -115,6 +134,7 @@ function renderTable(rows) {
 
   countE1.textContent = `${rows.length} records found`;
 
+  // Display an empty state when no records match the filters.
   if (rows.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -130,17 +150,20 @@ function renderTable(rows) {
   rows.forEach(row => {
     const tr = document.createElement("tr");
 
+    // Format the order date for display using Singapore conventions.
     const orderDate = row.orderDatetime
       ? new Date(row.orderDatetime)
         .toLocaleDateString("en-SG")
       : "-";
 
+      // Convert stored gender codes into readable labels.
     const gender = row.gender === "M"
       ? "Male"
       : row.gender === "F"
         ? "Female"
         : "-";
 
+    
     const values = [
       row.orderId,
       orderDate,
@@ -153,6 +176,8 @@ function renderTable(rows) {
       `S$${Number(row.totalAmount).toFixed(2)}`
     ];
 
+    // Create table cells using textContent to safely display data
+    // without interpreting database values as HTML.
     values.forEach(value => {
       const td = document.createElement("td");
 
@@ -166,6 +191,7 @@ function renderTable(rows) {
 
     const statusBadge = document.createElement("span");
 
+    // Map each order status to its corresponding CSS badge style.
     const statusClass = {
       COMPLETED: "status-completed",
       PACKING: "status-packing",
@@ -192,7 +218,14 @@ function renderTable(rows) {
 //    and average order value 
 // 3. Display the values in the stat cards
 // =============================================================
+
+// Update Summary Statistics
+// Display the total orders, customers, completed revenue,
+// and average completed order value calculated by PostgreSQL.
 function updateStatCards(rows) {
+  // Overall statistics are repeated in each database result row.
+  // Use the first row to avoid counting the same totals repeatedly.
+  // An empty result uses zero as the default value.
   const summary = rows[0] || {};
 
   document.getElementById("statTotalOrders").textContent = summary.overallOrders ?? 0;
@@ -204,6 +237,8 @@ function updateStatCards(rows) {
   document.getElementById("statAvgOrder").textContent = `S$${Number(summary.overallAvgOrderValue ?? 0).toFixed(2)}`;
 }
 
+// Clear previously displayed records and reset the summary cards
+// before loading new results or after an unsuccessful request.
 function clearTable() {
   const tbody = document.getElementById("summaryTableBody");
   const countEl = document.getElementById("resultCount");
@@ -225,6 +260,9 @@ function clearTable() {
     });
 }
 
+// Restore all search filters to their default values.
+// Keep order date as the default sorting option
+// and reload the complete sales order summary.
 function resetFilters() {
   document.getElementById("startDate").value = "";
   document.getElementById("endDate").value = "";
@@ -243,12 +281,17 @@ function resetFilters() {
 // 2. Convert the rows to CSV format
 // 3. Trigger a file download
 // =============================================================
+
+// Export Sales Summary to CSV
+// Convert the currently displayed table data into CSV format
+// while preserving the applied filters and sorting order.
 function exportCSV() {
   const table = document.getElementById("summaryTable");
 
   const dataRows = table.querySelectorAll("tbody tr");
 
-  // Check whether actual sales records exist
+  // Prevent CSV export when the table contains no actual records.
+  // A valid sales record contains ten columns.
   if (
     dataRows.length === 0 ||
     dataRows[0].cells.length !== 10
@@ -267,10 +310,13 @@ function exportCSV() {
     const values = Array.from(cells).map(cell => {
       let text = cell.textContent.trim();
 
+      // Reduce the risk of CSV formula injection by preventing
+      // spreadsheet applications from interpreting values as formulas.
       if (/^[=+\-@\t\r]/.test(text)) {
         text = "'" + text;
       }
 
+      // Escape quotation marks to preserve valid CSV formatting.
       return `"${text.replace(/"/g, '""')}"`;
     });
 
@@ -279,6 +325,7 @@ function exportCSV() {
 
   const csvContent = csvRows.join("\r\n");
 
+  // Create a downloadable CSV file using the browser Blob API.
   const blob = new Blob(
     [csvContent],
     { type: "text/csv;charset=utf-8" }
@@ -296,14 +343,18 @@ function exportCSV() {
 
   link.click();
   link.remove();
+  // Release the temporary object URL after triggering the download.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Display a feedback message using the appropriate CSS style.
 function showMessage(el, msg, type) {
   el.textContent = msg;
   el.className = `message ${type}`;
 }
 
+// Clear locally stored authentication information
+// and redirect the administrator to the login page.
 function logout() {
   localStorage.clear();
   window.location.href = "/auth/login";

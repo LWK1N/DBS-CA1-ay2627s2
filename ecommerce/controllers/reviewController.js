@@ -1,8 +1,12 @@
-const e = require("express");
 const reviewModel = require("../models/reviewModel");
 
+// Create a product review for an authenticated member.
+// Purchase eligibility and review validation are enforced
+// by the database stored procedure.
 module.exports.createReview = async (req, res) => {
     try {
+        // Obtain the member ID from the verified JWT token
+        // instead of accepting it from the request body.
         const memberId = req.user.id;
 
         const {
@@ -11,6 +15,7 @@ module.exports.createReview = async (req, res) => {
             reviewText
         } = req.body;
 
+        // Call the model to execute the create_review procedure.
         await reviewModel.createReview(
             memberId,
             productId,
@@ -24,6 +29,10 @@ module.exports.createReview = async (req, res) => {
     } catch (error) {
         console.error(error);
 
+        // Handle database business rule and constraint violations:
+        // P0001: Custom database exception.
+        // 23505: Unique constraint violation (e.g. duplicate review).
+        // 23514: Check constraint violation (e.g. invalid rating).
         if (
             error.code === "P0001" ||
             error.code === "23505" ||
@@ -42,11 +51,17 @@ module.exports.createReview = async (req, res) => {
     }
 };
 
+// Retrieve products that the authenticated member is eligible to review.
+// Only completed purchases that have not already been reviewed are included.
 module.exports.getReviewableProducts = async (req, res) => {
     try {
         const memberId = req.user.id;
+
+        // Retrieve eligible products using the database function.
         const products = await reviewModel.getReviewableProducts(memberId);
 
+        // The frontend uses this list to restrict review buttons
+        // and populate the product selection field.
         return res.status(200).json({
             success: true,
             products: products
@@ -61,10 +76,13 @@ module.exports.getReviewableProducts = async (req, res) => {
     };
 }
 
-// Retrieve member's own reviews
+// Retrieve reviews belonging to the authenticated member.
 module.exports.getReviews = async (req, res) => {
     try {
         const memberId = req.user.id;
+
+        // Retrieve only the member's own reviews for the
+        // My Reviews management page.
         const reviews = await reviewModel.getReviews(memberId);
 
         return res.status(200).json({
@@ -74,6 +92,7 @@ module.exports.getReviews = async (req, res) => {
     } catch (error) {
         console.error(error);
 
+        // Return the custom validation message from PostgreSQL.
         if (error.code === "P0001") {
             return res.status(400).json({
                 success: false,
@@ -87,12 +106,16 @@ module.exports.getReviews = async (req, res) => {
     }
 };
 
-// Delete Review
+// Delete a review owned by the authenticated member.
 module.exports.deleteReview = async (req, res) => {
     try {
         const memberId = req.user.id;
+
+        // Obtain the review ID from the URL parameter.
         const reviewId = req.params.id;
 
+        // The stored procedure checks review ownership before deletion.
+        // Associated comments are removed through ON DELETE CASCADE.
         await reviewModel.deleteReview(
             memberId,
             reviewId
@@ -105,6 +128,8 @@ module.exports.deleteReview = async (req, res) => {
     } catch  (error) {
         console.error(error);
 
+        // Handle invalid review IDs or unauthorized deletion attempts
+        // rejected by the stored procedure.
         if (error.code === "P0001") {
             return res.status(400).json({
                 success: false,
@@ -119,17 +144,20 @@ module.exports.deleteReview = async (req, res) => {
     }
 };
 
-// Update Review
+// Update the rating and content of a member's existing review.
 module.exports.updateReview = async (req, res) => {
     try {
         const memberId = req.user.id;
         const reviewId = req.params.id;
 
+        // Extract the updated review information from the request body.
         const {
             rating,
             reviewText
         } = req.body;
 
+        // The stored procedure validates review ownership,
+        // rating range and review content before updating.
         await reviewModel.updateReview(
             memberId,
             reviewId,
@@ -144,6 +172,8 @@ module.exports.updateReview = async (req, res) => {
     } catch (error) {
         console.error(error);
 
+        // Handle business rule violations, invalid review values
+        // and incorrect input data types.
         if (
             error.code === "P0001" ||
             error.code === "23514" ||

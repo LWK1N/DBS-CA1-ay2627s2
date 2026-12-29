@@ -1,4 +1,7 @@
 // TODO: Implement the necessary code for create review functionality
+
+// Store the member's selected star rating.
+// A value of 0 indicates that no rating has been selected.
 let selectedRating = 0;
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -14,7 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Load products
     loadProducts();
 
-    // Handle star rating
+    // Capture the selected rating from the star button's data-value
+    // attribute and update the visual rating display.
     const stars =document.querySelectorAll(".star");
 
     stars.forEach(star => {
@@ -29,7 +33,8 @@ document.addEventListener("DOMContentLoaded", () => {
         .addEventListener("submit", createReview);
 });
 
-// Load Products
+// Retrieve products that the member is eligible to review
+// based on completed orders and existing reviews.
 async function loadProducts() {
 
     const token = localStorage.getItem("token");
@@ -37,6 +42,7 @@ async function loadProducts() {
     const submitButton = document.getElementById("submitReview");
 
     try {
+        // Request eligible products using the authenticated member's JWT token.
         const response = await fetch("/api/review/products", {
             headers: {
                 Authorization: `Bearer ${token}`
@@ -59,7 +65,8 @@ async function loadProducts() {
             return;
         }
 
-        // Addeligible products to dropdown
+        // Populate the dropdown with eligible products returned
+        // by the database function.
         data.products.forEach(product => {
             const option = document.createElement("option");
 
@@ -69,7 +76,8 @@ async function loadProducts() {
             productSelect.appendChild(option);
         });
 
-        // Automatically select the chosen product
+        // Preselect the product chosen from the product catalogue,
+        // provided that the member is still eligible to review it.
         const selectedProductId = localStorage.getItem("selectedProductId");
 
         if (selectedProductId &&
@@ -80,6 +88,7 @@ async function loadProducts() {
             productSelect.value = selectedProductId;
         }
 
+        // Enable submission once eligible products are available.
         submitButton.disabled = false;
     } catch (error) {
         console.error(error);
@@ -87,15 +96,18 @@ async function loadProducts() {
     }
 }
 
-// Update Star Rating
+// Update the appearance of the star buttons according to
+// the selected rating and provide accessible selection feedback.
 function updateStars() {
     const stars = document.querySelectorAll(".star");
 
     stars.forEach(star => {
         const value = Number(star.dataset.value);
 
+        // Highlight all stars up to the selected rating.
         star.classList.toggle("active", value <= selectedRating);
 
+        // Update the accessible pressed state of the selected rating button.
         star.setAttribute(
             "aria-pressed",
             String(value === selectedRating)
@@ -109,15 +121,19 @@ function updateStars() {
 }
 
 // Create Review
+// Validate the review form and submit the product ID, rating
+// and review content through an authenticated POST request.
 async function createReview(event) {
 
+    // Prevent the default form submission from reloading the page.
     event.preventDefault();
 
     const token = localStorage.getItem("token");
     const productId = Number(document.getElementById("productId").value);
     const reviewText = document.getElementById("reviewText").value.trim();
 
-    // Basic frontend validation
+    // Ensure that a product, rating and review content are provided.
+    // Additional business rules are enforced by the database procedure.
     if (!productId || !selectedRating || !reviewText) {
         showMessage("Please complete all fields.", "error");
         return;
@@ -125,10 +141,13 @@ async function createReview(event) {
 
     const submitButton = document.getElementById("submitReview");
 
+    // Prevent duplicate review submissions while the request is processing.
     submitButton.disabled = true;
     submitButton.textContent = "Submitting...";
 
     try {
+        // Send the review information to the backend.
+        // The member's identity is obtained from the verified JWT token.
         const response = await fetch("/api/review/create", {
             method: "POST",
             headers: {
@@ -158,18 +177,23 @@ async function createReview(event) {
 
         updateStars();
 
+        // Refresh the eligible products after successful creation
+// so that the reviewed product is no longer available for selection.
         await loadProducts();
         
     } catch (error) {
         console.error(error);
         showMessage("An unexpected error occurred.", "error");
     } finally {
-        submitButton.disabled = document.getElementById("productId").DOCUMENT_POSITION_DISCONNECTED.length <= 1;
+        // Enable submission only when eligible products remain.
+        submitButton.disabled = 
+            document.getElementById("productId").options.length <= 1;
         submitButton.textContent = "Submit Review";
     }
 }
 
-// Display Message
+// Display success or error feedback without refreshing the page.
+// Use textContent to prevent messages from being interpreted as HTML.
 function showMessage(text, type) {
     const message = document.getElementById("message");
 

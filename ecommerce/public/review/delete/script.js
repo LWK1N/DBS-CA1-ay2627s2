@@ -1,6 +1,8 @@
 // TODO: Implement the code to delete a review and its associated comments
 
+// Store the ID of the review selected for deletion.
 let selectedReviewId = null;
+
 document.addEventListener("DOMContentLoaded", () => {
     const token = localStorage.getItem("token");
     if (!token) {
@@ -8,12 +10,13 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // Retrieve review ID from URL
+    // Retrieve the selected review ID from the URL query parameters.
     const params = new URLSearchParams(window.location.search);
 
     selectedReviewId = Number(params.get("id"));
 
-    // Validate review ID
+    // Reject missing, non-integer or invalid review IDs
+    // before requesting review information.
     if (!Number.isInteger(selectedReviewId) || selectedReviewId <= 0) {
         showMessage("Please select a valid review from My Reviews.", "error");
         return;
@@ -28,10 +31,13 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Load Selected Review
+// Retrieve the authenticated member's reviews and locate
+// the selected review before allowing deletion.
 async function loadReviews() {
     const token = localStorage.getItem("token");
 
     try {
+        // Request the member's own reviews using the JWT token.
         const response = await fetch(
             "/api/review/retrieve/all",
             {
@@ -48,18 +54,20 @@ async function loadReviews() {
             return;
         }
 
-        // Find selected review from member's reviews
+        // Find the review matching the ID supplied in the URL.
         const review = data.reviews.find(
             r => Number(r.reviewId) === selectedReviewId
         );
 
-        // Review does not exist or belongs to another member
+        // Prevent access to reviews that do not exist or
+        // do not belong to the authenticated member.
         if (!review) {
             showMessage("Review does not exist or does not belong to you.", "error");
             return;
         }
 
-        // Display review details
+        // Display the selected review information so the member
+        // can verify the review before confirming deletion.
         document.getElementById("productName").textContent = review.productName;
         document.getElementById("reviewRating").textContent =
             "★".repeat(review.rating) +
@@ -70,7 +78,8 @@ async function loadReviews() {
         document.getElementById("reviewDate").textContent =
             `Last updated: ${formatDate(review.updatedAt)}`;
 
-        // Enable delete button
+        // Enable deletion only after the selected review
+        // has been successfully retrieved and verified.
         document.getElementById("deleteButton").disabled = false;
     } catch (error) {
         console.error(error);
@@ -79,15 +88,20 @@ async function loadReviews() {
 }
 
 // Delete Review
+// Send an authenticated DELETE request for the selected review.
+// The database procedure validates ownership and removes
+// associated comments through cascade deletion.
 async function deleteReview() {
     const token = localStorage.getItem("token");
     const deleteButton = document.getElementById("deleteButton");
 
-    // Prevent repeated requests
+    // Prevent duplicate deletion requests while processing.
     deleteButton.disabled = true;
     deleteButton.textContent = "Deleting...";
 
     try {
+        // Send the selected review ID to the backend through
+        // the URL parameter together with the authentication token.
         const response = await fetch(
             `/api/review/delete/${selectedReviewId}`,
             {
@@ -100,6 +114,8 @@ async function deleteReview() {
 
         const data = await response.json();
 
+        // Display the error returned by the backend and
+        // re-enable the button to allow another attempt.
         if (!response.ok || !data.success) {
             showMessage(data.message || "Failed to delete review.", "error");
 
@@ -109,11 +125,13 @@ async function deleteReview() {
             return;
         }
 
+        // Display confirmation after the review has been deleted.
         showMessage("Review deleted successfully.", "success");
 
         deleteButton.textContent = "Deleted";
 
-        // Redirect back to My Reviews
+        // Allow the member to read the success message
+        // before redirecting to the My Reviews page.
         setTimeout(() => {
             window.location.href = "/review/retrieve/all";
         }, 1200);
@@ -126,7 +144,8 @@ async function deleteReview() {
     }
 }
 
-// Format Date
+// Validate and format the review timestamp for display.
+// Return a fallback message if the timestamp is unavailable.
 function formatDate(dateString) {
     if (!dateString) {
         return "Unavailable";
@@ -147,7 +166,8 @@ function formatDate(dateString) {
     });
 }
 
-// Display Message
+// Display success or error feedback using plain text
+// and apply the corresponding message style.
 function showMessage(text, type) {
     const message = document.getElementById("message");
 

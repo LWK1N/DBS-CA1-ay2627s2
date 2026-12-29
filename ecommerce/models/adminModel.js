@@ -1,5 +1,7 @@
 const { query } = require("../config/database");
 
+// Retrieve summarized sales order data using the selected
+// filters and sorting option.
 module.exports.getSaleOrderSummary = async function (
     startDate,
     endDate,
@@ -8,6 +10,8 @@ module.exports.getSaleOrderSummary = async function (
     status,
     sortBy
 ) {
+    // Call the database function that performs joins, filtering,
+    // grouping, sorting and aggregate calculations.
     const sql = `
         SELECT *
         FROM public.get_sale_order_summary(
@@ -15,6 +19,9 @@ module.exports.getSaleOrderSummary = async function (
         )
     `;
 
+    // Use parameterized inputs to prevent SQL injection.
+    // Null filter values allow the function to include all
+    // matching records without applying that particular filter.
     const result = await query(sql, [
         startDate,
         endDate,
@@ -24,5 +31,6 @@ module.exports.getSaleOrderSummary = async function (
         sortBy
     ]);
 
+    // Return the sales records and calculated summary statistics.
     return result.rows;
 };
